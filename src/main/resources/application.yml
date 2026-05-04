@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: tetrapak-prode
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/tetrapaq_db}
+    username: ${SPRING_DATASOURCE_USERNAME:tetrapaq_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:tetrapaq_pass}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+    open-in-view: false
+
+server:
+  port: 8081
+
+mundial-api:
+  url: ${MUNDIAL_API_URL:http://localhost:8080}
+  temporada: ${MUNDIAL_API_TEMPORADA:2026}
+
+jwt:
+  secret: ${JWT_SECRET:tetrapakMundial2026SuperSecretKey!#$}
+  expiracion-horas: ${JWT_EXPIRACION_HORAS:24}
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.prode.tetrapak: INFO          # INFO en prod — cambiá a DEBUG para ver detalles de pronósticos/tokens
+    org.springframework.security: WARN
+    org.springframework.web: WARN
+    org.hibernate.SQL: WARN           # Cambiá a DEBUG para ver queries SQL
+  pattern:
+    console: "%d{HH:mm:ss} %-5level [%thread] %logger{36} - %msg%n"

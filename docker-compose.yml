@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  postgres-tetrapaq:
+    image: postgres:16-alpine
+    container_name: tetrapaq_postgres
+    environment:
+      POSTGRES_DB: tetrapaq_db
+      POSTGRES_USER: tetrapaq_user
+      POSTGRES_PASSWORD: tetrapaq_pass
+    ports:
+      - "5434:5432"      # Puerto 5434 para no chocar con mundial (5432) ni otros proyectos (5433)
+    volumes:
+      - tetrapaq_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tetrapaq_user -d tetrapaq_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  tetrapaq-api:
+    build: .
+    container_name: tetrapaq_api
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-tetrapaq:5432/tetrapaq_db
+      SPRING_DATASOURCE_USERNAME: tetrapaq_user
+      SPRING_DATASOURCE_PASSWORD: tetrapaq_pass
+      # URL de la API central del mundial (debe ser accesible desde este contenedor)
+      MUNDIAL_API_URL: ${MUNDIAL_API_URL:-http://host.docker.internal:8080}
+      JWT_SECRET: ${JWT_SECRET:-tetrapakMundial2026SuperSecretKey!#$}
+      JWT_EXPIRACION_HORAS: 24
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres-tetrapaq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  tetrapaq_postgres_data:
