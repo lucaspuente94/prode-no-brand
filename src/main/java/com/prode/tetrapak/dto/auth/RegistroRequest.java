@@ -6,8 +6,8 @@ import jakarta.validation.constraints.Size;
 
 public class RegistroRequest {
 
-    @NotBlank(message = "El número de documento es obligatorio")
-    private String nroDocumento;
+    @NotBlank(message = "El número de legajo es obligatorio")
+    private String nroLegajo;
 
     @NotBlank(message = "El nombre es obligatorio")
     private String nombre;
@@ -24,8 +24,8 @@ public class RegistroRequest {
     @NotBlank(message = "La confirmación de contraseña es obligatoria")
     private String passwordRepetir;
 
-    public String getNroDocumento() { return nroDocumento; }
-    public void setNroDocumento(String nroDocumento) { this.nroDocumento = nroDocumento; }
+    public String getNroLegajo() { return nroLegajo; }
+    public void setNroLegajo(String nroLegajo) { this.nroLegajo = nroLegajo; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getApellido() { return apellido; }

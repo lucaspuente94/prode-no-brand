@@ -18,7 +18,6 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/partidos")
 @Tag(name = "Partidos", description = "Partidos del Mundial procesados para el front")
-@CrossOrigin(origins = "*")
 public class PartidoController {
 
     private final MundialApiService mundialApiService;

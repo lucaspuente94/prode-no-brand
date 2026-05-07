@@ -2,10 +2,11 @@ package com.prode.tetrapak.security;
 
 import com.prode.tetrapak.entity.Usuario;
 import com.prode.tetrapak.repository.UsuarioRepository;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.stereotype.Service;
 
-import java.util.Collections;
+import java.util.List;
 
 @Service
 public class UserDetailsServiceImpl implements UserDetailsService {
@@ -21,6 +22,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado: " + email));
 
-        return new User(usuario.getEmail(), usuario.getPassword(), Collections.emptyList());
+        var authority = new SimpleGrantedAuthority("ROLE_" + usuario.getRole().name());
+        return new User(usuario.getEmail(), usuario.getPassword(), List.of(authority));
     }
 }

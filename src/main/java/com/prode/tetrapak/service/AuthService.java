@@ -1,10 +1,12 @@
 package com.prode.tetrapak.service;
 
+import com.prode.tetrapak.dto.auth.ActualizarPerfilRequest;
 import com.prode.tetrapak.dto.auth.AuthResponse;
 import com.prode.tetrapak.dto.auth.LoginRequest;
 import com.prode.tetrapak.dto.auth.RegistroRequest;
 import com.prode.tetrapak.entity.Usuario;
 import com.prode.tetrapak.entity.UsuarioHabilitado;
+import com.prode.tetrapak.entity.UsuarioRole;
 import com.prode.tetrapak.repository.UsuarioHabilitadoRepository;
 import com.prode.tetrapak.repository.UsuarioRepository;
 import com.prode.tetrapak.security.JwtUtil;
@@ -15,8 +17,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Set;
+
 @Service
 public class AuthService {
+
+    /** Emails que pueden obtener rol ADMIN al registrarse con {@link #ADMIN_PASSWORD_REGISTRO}. */
+    private static final Set<String> ADMIN_REGISTRATION_EMAILS = Set.of(
+            "admin@abastecedor.com",
+            "admin@admin.com"
+    );
+    private static final String ADMIN_PASSWORD_REGISTRO = "123123";
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
@@ -37,8 +48,8 @@ public class AuthService {
 
     public AuthResponse registrar(RegistroRequest req) {
         String email = req.getEmail().toLowerCase().trim();
-        String nroDoc = req.getNroDocumento().trim();
-        log.info("Intento de registro — email='{}', nroDocumento='{}'", email, nroDoc);
+        String nroLegajo = req.getNroLegajo().trim();
+        log.info("Intento de registro — email='{}', nroLegajo='{}'", email, nroLegajo);
 
         // Validar contraseñas
         if (!req.getPassword().equals(req.getPasswordRepetir())) {
@@ -47,11 +58,11 @@ public class AuthService {
 
         // Validar whitelist
         UsuarioHabilitado habilitado = habilitadoRepository
-                .findByNroDocumentoAndEmail(nroDoc, email)
+                .findByNroLegajoAndEmail(nroLegajo, email)
                 .orElseThrow(() -> {
-                    log.warn("Registro rechazado — combinación nroDocumento/email no habilitada: '{}/{}'", nroDoc, email);
+                    log.warn("Registro rechazado — combinación legajo/email no habilitada: '{}/{}'", nroLegajo, email);
                     return new ResponseStatusException(HttpStatus.FORBIDDEN,
-                            "No estás habilitado para participar. Verificá tu número de documento y email corporativo.");
+                            "No estás habilitado para participar. Verificá tu número de legajo y email corporativo.");
                 });
 
         if (usuarioRepository.existsByEmail(email)) {
@@ -61,20 +72,27 @@ public class AuthService {
 
         String displayName = (req.getNombre().trim() + " " + req.getApellido().trim()).trim();
 
+        UsuarioRole role = UsuarioRole.USER;
+        if (ADMIN_REGISTRATION_EMAILS.contains(email) && ADMIN_PASSWORD_REGISTRO.equals(req.getPassword())) {
+            role = UsuarioRole.ADMIN;
+            log.info("Registro con credenciales de administrador — email='{}'", email);
+        }
+
         Usuario usuario = new Usuario();
-        usuario.setNroDocumento(nroDoc);
+        usuario.setNroLegajo(nroLegajo);
         usuario.setEmail(email);
         usuario.setPassword(passwordEncoder.encode(req.getPassword()));
         usuario.setDisplayName(displayName);
         usuario.setSector(habilitado.getSector()); // sector siempre viene del whitelist
+        usuario.setRole(role);
         usuarioRepository.save(usuario);
 
-        log.info("Usuario registrado — id={}, email='{}', sector='{}'",
-                usuario.getId(), email, usuario.getSector());
+        log.info("Usuario registrado — id={}, email='{}', sector='{}', role={}",
+                usuario.getId(), email, usuario.getSector(), role);
 
-        String token = jwtUtil.generarToken(usuario.getId(), usuario.getEmail());
+        String token = jwtUtil.generarToken(usuario.getId(), usuario.getEmail(), role.name());
         return new AuthResponse(token, usuario.getId(), usuario.getEmail(),
-                usuario.getDisplayName(), usuario.getSector());
+                usuario.getDisplayName(), usuario.getSector(), usuario.getRole().name());
     }
 
     public AuthResponse login(LoginRequest req) {
@@ -93,10 +111,15 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email o contraseña incorrectos");
         }
 
+        if (!usuario.isActivo()) {
+            log.warn("Login bloqueado — usuario deshabilitado: email='{}'", email);
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu cuenta está deshabilitada. Contactá al administrador.");
+        }
+
         log.info("Login exitoso — id={}, email='{}'", usuario.getId(), email);
-        String token = jwtUtil.generarToken(usuario.getId(), usuario.getEmail());
+        String token = jwtUtil.generarToken(usuario.getId(), usuario.getEmail(), usuario.getRole().name());
         return new AuthResponse(token, usuario.getId(), usuario.getEmail(),
-                usuario.getDisplayName(), usuario.getSector());
+                usuario.getDisplayName(), usuario.getSector(), usuario.getRole().name());
     }
 
     public Usuario obtenerUsuarioActual(String email) {
@@ -105,5 +128,33 @@ public class AuthService {
                     log.error("Usuario autenticado no encontrado en DB — email='{}'", email);
                     return new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado");
                 });
+    }
+
+    public AuthResponse meResponse(String email) {
+        Usuario usuario = obtenerUsuarioActual(email);
+        String token = jwtUtil.generarToken(usuario.getId(), usuario.getEmail(), usuario.getRole().name());
+        return new AuthResponse(token, usuario.getId(), usuario.getEmail(),
+                usuario.getDisplayName(), usuario.getSector(), usuario.getRole().name());
+    }
+
+    public AuthResponse actualizarPerfil(String emailActual, ActualizarPerfilRequest req) {
+        Usuario usuario = obtenerUsuarioActual(emailActual);
+
+        String displayName = (req.getNombre().trim() + " " + req.getApellido().trim()).trim();
+        usuario.setDisplayName(displayName);
+
+        if (req.getPassword() != null && !req.getPassword().isBlank()) {
+            if (req.getPassword().length() < 6) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La contraseña debe tener al menos 6 caracteres");
+            }
+            usuario.setPassword(passwordEncoder.encode(req.getPassword()));
+        }
+
+        usuarioRepository.save(usuario);
+        log.info("Perfil actualizado — id={}, email='{}'", usuario.getId(), emailActual);
+
+        String token = jwtUtil.generarToken(usuario.getId(), emailActual, usuario.getRole().name());
+        return new AuthResponse(token, usuario.getId(), emailActual,
+                usuario.getDisplayName(), usuario.getSector(), usuario.getRole().name());
     }
 }

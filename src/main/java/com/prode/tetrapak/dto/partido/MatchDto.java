@@ -34,8 +34,18 @@ public class MatchDto {
     /** SCHEDULED | LIVE | FINISHED */
     private String status;
 
-    /** null si no inició o no hay goles */
+    /** Resultado al final del partido (incluyendo tiempo extra si aplica). null si no inició. */
     private ResultDto result;
+
+    /**
+     * Resultado al final de los 90 minutos reglamentarios.
+     * Igual a {@code result} en fase de grupos. Diferente en eliminatorias con tiempo extra.
+     * Es el marcador que se compara contra el pronóstico del usuario.
+     */
+    private ResultDto resultRegulation;
+
+    /** "LOCAL" | "VISITANTE" — solo presente si el partido se definió por penales. */
+    private String penaltyWinner;
 
     private String stadiumName;
     private String city;
@@ -66,8 +76,27 @@ public class MatchDto {
         dto.groupLetter = groupLetter;
         dto.status = mapearStatus(p.getEstadoCorto());
 
+        // Resultado final (puede incluir goles en tiempo extra)
         if (p.getGolesLocal() != null || p.getGolesVisitante() != null) {
             dto.result = new ResultDto(p.getGolesLocal(), p.getGolesVisitante());
+        }
+
+        // Resultado a los 90 min reglamentarios — es el que se usa para evaluar pronósticos
+        if (p.getTiempoCompleto() != null
+                && p.getTiempoCompleto().getLocal() != null
+                && p.getTiempoCompleto().getVisitante() != null) {
+            dto.resultRegulation = new ResultDto(
+                    p.getTiempoCompleto().getLocal(), p.getTiempoCompleto().getVisitante());
+        } else {
+            dto.resultRegulation = dto.result; // En grupos tiempoCompleto = resultado final
+        }
+
+        // Ganador de penales
+        if (p.getPenales() != null
+                && p.getPenales().getLocal() != null
+                && p.getPenales().getVisitante() != null) {
+            dto.penaltyWinner = p.getPenales().getLocal() > p.getPenales().getVisitante()
+                    ? "LOCAL" : "VISITANTE";
         }
 
         return dto;
@@ -76,25 +105,24 @@ public class MatchDto {
     private static String mapearFase(String ronda) {
         if (ronda == null) return "GROUP";
         if (ronda.startsWith("Fase de Grupos")) return "GROUP";
-        return switch (ronda) {
-            case "Ronda de 16", "Treintaidosavos de Final" -> "R32";
-            case "Octavos de Final" -> "R16";
-            case "Cuartos de Final" -> "QF";
-            case "Semifinales" -> "SF";
-            case "Tercer Puesto", "Tercer y Cuarto Puesto" -> "THIRD";
-            case "Final" -> "FINAL";
-            default -> "R32";
-        };
+        if ("Ronda de 16".equals(ronda) || "Treintaidosavos de Final".equals(ronda)) return "R32";
+        if ("Octavos de Final".equals(ronda)) return "R16";
+        if ("Cuartos de Final".equals(ronda)) return "QF";
+        if ("Semifinales".equals(ronda)) return "SF";
+        if ("Tercer Puesto".equals(ronda) || "Tercer y Cuarto Puesto".equals(ronda)) return "THIRD";
+        if ("Final".equals(ronda)) return "FINAL";
+        return "R32";
     }
 
     private static String mapearStatus(String estadoCorto) {
         if (estadoCorto == null) return "SCHEDULED";
-        return switch (estadoCorto) {
-            case "NS" -> "SCHEDULED";
-            case "1H", "HT", "2H", "ET", "BT", "P", "LIVE" -> "LIVE";
-            case "FT", "AET", "PEN", "AWD", "WO" -> "FINISHED";
-            default -> "SCHEDULED";
-        };
+        if ("NS".equals(estadoCorto)) return "SCHEDULED";
+        if ("1H".equals(estadoCorto) || "HT".equals(estadoCorto) || "2H".equals(estadoCorto)
+                || "ET".equals(estadoCorto) || "BT".equals(estadoCorto) || "P".equals(estadoCorto)
+                || "LIVE".equals(estadoCorto)) return "LIVE";
+        if ("FT".equals(estadoCorto) || "AET".equals(estadoCorto) || "PEN".equals(estadoCorto)
+                || "AWD".equals(estadoCorto) || "WO".equals(estadoCorto)) return "FINISHED";
+        return "SCHEDULED";
     }
 
     // ── Inner classes ─────────────────────────────────────────────────────
@@ -126,6 +154,8 @@ public class MatchDto {
     public String getKickoffAt() { return kickoffAt; }
     public String getStatus() { return status; }
     public ResultDto getResult() { return result; }
+    public ResultDto getResultRegulation() { return resultRegulation; }
+    public String getPenaltyWinner() { return penaltyWinner; }
     public String getStadiumName() { return stadiumName; }
     public String getCity() { return city; }
 }

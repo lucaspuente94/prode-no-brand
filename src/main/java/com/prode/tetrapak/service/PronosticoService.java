@@ -1,5 +1,6 @@
 package com.prode.tetrapak.service;
 
+import com.prode.tetrapak.dto.mundial.PartidoMundialDto;
 import com.prode.tetrapak.dto.pronostico.PronosticoRequest;
 import com.prode.tetrapak.dto.pronostico.PronosticoResponse;
 import com.prode.tetrapak.entity.Pronostico;
@@ -30,11 +31,14 @@ public class PronosticoService {
 
     private final PronosticoRepository pronosticoRepository;
     private final ConfiguracionPuntosRepository configRepo;
+    private final MundialApiService mundialApiService;
 
     public PronosticoService(PronosticoRepository pronosticoRepository,
-                             ConfiguracionPuntosRepository configRepo) {
+                             ConfiguracionPuntosRepository configRepo,
+                             MundialApiService mundialApiService) {
         this.pronosticoRepository = pronosticoRepository;
         this.configRepo = configRepo;
+        this.mundialApiService = mundialApiService;
     }
 
     @Transactional
@@ -42,21 +46,12 @@ public class PronosticoService {
         log.debug("Guardando pronóstico — usuarioId={}, partidoId={}, {}-{}",
                 usuario.getId(), req.getPartidoId(), req.getGolesLocal(), req.getGolesVisitante());
 
-        // Validar kickoff si el cliente lo envió
-        if (req.getKickoffAt() != null && !req.getKickoffAt().isBlank()) {
-            try {
-                OffsetDateTime kickoff = OffsetDateTime.parse(req.getKickoffAt());
-                if (kickoff.isBefore(OffsetDateTime.now())) {
-                    log.warn("Pronóstico rechazado — partido ya comenzó — usuarioId={}, partidoId={}, kickoff={}",
-                            usuario.getId(), req.getPartidoId(), kickoff);
-                    throw new ResponseStatusException(HttpStatus.CONFLICT,
-                            "El partido ya comenzó, no se puede cargar el pronóstico");
-                }
-            } catch (ResponseStatusException ex) {
-                throw ex;
-            } catch (Exception ex) {
-                log.warn("kickoffAt inválido '{}' — se ignora la validación", req.getKickoffAt());
-            }
+        // Validación server-side: consulta el estado real del partido en la API del mundial
+        if (partidoYaComenzo(req.getPartidoId())) {
+            log.warn("Pronóstico rechazado — partido ya comenzó según API — usuarioId={}, partidoId={}",
+                    usuario.getId(), req.getPartidoId());
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El partido ya comenzó, no se puede cargar el pronóstico");
         }
 
         Pronostico pronostico = pronosticoRepository
@@ -166,5 +161,26 @@ public class PronosticoService {
         return configRepo.findByClave(clave)
                 .map(c -> c.getValor())
                 .orElse(defaultVal);
+    }
+
+    /**
+     * Consulta la API del mundial para determinar si el partido ya comenzó o terminó.
+     * Usa el estadoCorto del partido: solo "NS" (not started) y "TBD" permiten pronósticos.
+     * Si la API no está disponible, retorna false (fail-open: permite el pronóstico).
+     */
+    private boolean partidoYaComenzo(Long partidoId) {
+        try {
+            return mundialApiService.obtenerTodosLosPartidos().stream()
+                    .filter(p -> partidoId.equals(p.getId()))
+                    .findFirst()
+                    .map(p -> {
+                        String estado = p.getEstadoCorto();
+                        return estado != null && !"NS".equals(estado) && !"TBD".equals(estado);
+                    })
+                    .orElse(false);
+        } catch (Exception e) {
+            log.warn("No se pudo verificar estado del partido {} desde API: {}", partidoId, e.getMessage());
+            return false; // fail-open: si la API falla, no bloqueamos el pronóstico
+        }
     }
 }

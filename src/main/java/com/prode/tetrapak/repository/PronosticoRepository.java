@@ -22,6 +22,17 @@ public interface PronosticoRepository extends JpaRepository<Pronostico, Long> {
     @Query("SELECT COALESCE(SUM(p.puntosOtorgados), 0) FROM Pronostico p WHERE p.usuario.id = :usuarioId AND p.puntosOtorgados IS NOT NULL")
     int sumPuntosByUsuarioId(Long usuarioId);
 
-    /** Conteo de pronósticos exactos (3 puntos) de un usuario */
-    int countByUsuarioIdAndPuntosOtorgados(Long usuarioId, Integer puntos);
+    /** Pronósticos con puntaje >= minPuntos (para contar exactos: >= 5, incluye bonus penales) */
+    @Query("SELECT COUNT(p) FROM Pronostico p WHERE p.usuario.id = :usuarioId AND p.puntosOtorgados >= :minPuntos")
+    int countByUsuarioIdAndPuntosOtorgadosGreaterThanEqual(Long usuarioId, int minPuntos);
+
+    /** Pronósticos con puntaje en rango [minPuntos, maxPuntos) (para contar ganadores: [2, 5)) */
+    @Query("SELECT COUNT(p) FROM Pronostico p WHERE p.usuario.id = :usuarioId AND p.puntosOtorgados >= :minPuntos AND p.puntosOtorgados < :maxPuntos")
+    int countByUsuarioIdAndPuntosOtorgadosBetween(Long usuarioId, int minPuntos, int maxPuntos);
+
+    /** Total de pronósticos evaluados de un usuario */
+    int countByUsuarioIdAndPuntosOtorgadosIsNotNull(Long usuarioId);
+
+    /** Total de pronósticos cargados (evaluados + pendientes) */
+    int countByUsuarioId(Long usuarioId);
 }

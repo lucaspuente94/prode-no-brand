@@ -6,9 +6,9 @@ public class RankingItemDto {
     private String displayName;
     private String sector;
     private int totalPuntos;
-    private int pronosticosExactos;    // 3 pts c/u
-    private int pronosticosGanador;    // 1 pt c/u
-    private int pronosticosTotales;
+    private int pronosticosExactos;    // >= 5 pts (incluye bonus penales)
+    private int pronosticosGanador;    // >= 2 pts y < 5 (incluye bonus penales)
+    private int pronosticosTotales;    // total pronósticos cargados (evaluados + pendientes)
     private Integer puntosPodio;       // null si no hay podio evaluado
 
     public int getPosicion() { return posicion; }

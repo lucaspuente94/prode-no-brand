@@ -3,6 +3,7 @@ package com.prode.tetrapak.dto.pronostico;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 public class PronosticoRequest {
 
@@ -16,6 +17,7 @@ public class PronosticoRequest {
     private Integer golesVisitante;
 
     /** LOCAL | VISITANTE — opcional, solo en partidos de eliminación con empate */
+    @Pattern(regexp = "^(LOCAL|VISITANTE)$", message = "ganadorPenales debe ser LOCAL o VISITANTE")
     private String ganadorPenales;
 
     /** ISO 8601 con offset — enviado por el cliente para validar que el partido no comenzó */

@@ -27,12 +27,13 @@ public class JwtUtil {
         log.info("JwtUtil configurado — expiración: {} horas", horasExpiracion);
     }
 
-    public String generarToken(Long userId, String email) {
+    public String generarToken(Long userId, String email, String role) {
         Date expira = new Date(System.currentTimeMillis() + expirationMs);
-        log.debug("Generando token JWT — userId={}, email='{}', expira={}", userId, email, expira);
+        log.debug("Generando token JWT — userId={}, email='{}', role='{}', expira={}", userId, email, role, expira);
         return Jwts.builder()
                 .subject(email)
                 .claim("userId", userId)
+                .claim("role", role)
                 .issuedAt(new Date())
                 .expiration(expira)
                 .signWith(secretKey)

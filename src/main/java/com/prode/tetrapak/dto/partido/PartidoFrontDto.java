@@ -116,14 +116,15 @@ public class PartidoFrontDto {
 
     private static String mapearEstado(String estadoCorto) {
         if (estadoCorto == null) return "NO_INICIADO";
-        return switch (estadoCorto) {
-            case "NS"                               -> "NO_INICIADO";
-            case "1H", "HT", "2H", "ET", "BT", "P", "LIVE" -> "EN_CURSO";
-            case "FT", "AET", "PEN", "AWD", "WO"   -> "FINALIZADO";
-            case "PST"                              -> "POSTERGADO";
-            case "CANC"                             -> "CANCELADO";
-            default                                 -> "NO_INICIADO";
-        };
+        if ("NS".equals(estadoCorto)) return "NO_INICIADO";
+        if ("1H".equals(estadoCorto) || "HT".equals(estadoCorto) || "2H".equals(estadoCorto)
+                || "ET".equals(estadoCorto) || "BT".equals(estadoCorto) || "P".equals(estadoCorto)
+                || "LIVE".equals(estadoCorto)) return "EN_CURSO";
+        if ("FT".equals(estadoCorto) || "AET".equals(estadoCorto) || "PEN".equals(estadoCorto)
+                || "AWD".equals(estadoCorto) || "WO".equals(estadoCorto)) return "FINALIZADO";
+        if ("PST".equals(estadoCorto)) return "POSTERGADO";
+        if ("CANC".equals(estadoCorto)) return "CANCELADO";
+        return "NO_INICIADO";
     }
 
     private static EquipoFrontDto mapearEquipo(com.prode.tetrapak.dto.mundial.EquipoMundialDto e) {

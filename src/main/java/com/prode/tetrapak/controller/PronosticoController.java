@@ -4,6 +4,7 @@ import com.prode.tetrapak.dto.pronostico.PronosticoRequest;
 import com.prode.tetrapak.dto.pronostico.PronosticoResponse;
 import com.prode.tetrapak.entity.Usuario;
 import com.prode.tetrapak.service.AuthService;
+import com.prode.tetrapak.service.EvaluacionEnVivoService;
 import com.prode.tetrapak.service.PronosticoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -19,16 +20,19 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/pronosticos")
 @Tag(name = "Pronósticos")
-@CrossOrigin(origins = "*")
 @SecurityRequirement(name = "bearerAuth")
 public class PronosticoController {
 
     private final PronosticoService pronosticoService;
     private final AuthService authService;
+    private final EvaluacionEnVivoService evaluacionEnVivoService;
 
-    public PronosticoController(PronosticoService pronosticoService, AuthService authService) {
+    public PronosticoController(PronosticoService pronosticoService,
+                                AuthService authService,
+                                EvaluacionEnVivoService evaluacionEnVivoService) {
         this.pronosticoService = pronosticoService;
         this.authService = authService;
+        this.evaluacionEnVivoService = evaluacionEnVivoService;
     }
 
     @PostMapping
@@ -44,6 +48,7 @@ public class PronosticoController {
     @Operation(summary = "Mis pronósticos con puntos otorgados")
     public ResponseEntity<List<PronosticoResponse>> misPornosticos(
             @AuthenticationPrincipal UserDetails userDetails) {
+        evaluacionEnVivoService.sincronizarSiCorresponde();
         Usuario usuario = authService.obtenerUsuarioActual(userDetails.getUsername());
         return ResponseEntity.ok(pronosticoService.obtenerMisPronosticos(usuario.getId()));
     }

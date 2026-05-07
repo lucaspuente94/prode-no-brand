@@ -10,8 +10,9 @@ public class UsuarioHabilitado {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false, length = 20)
-    private String nroDocumento;
+    /** Número de legajo permitido en whitelist (columna histórica en BD: nro_documento) */
+    @Column(name = "nro_documento", unique = true, nullable = false, length = 20)
+    private String nroLegajo;
 
     @Column(unique = true, nullable = false, length = 200)
     private String email;
@@ -23,8 +24,8 @@ public class UsuarioHabilitado {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
-    public String getNroDocumento() { return nroDocumento; }
-    public void setNroDocumento(String nroDocumento) { this.nroDocumento = nroDocumento; }
+    public String getNroLegajo() { return nroLegajo; }
+    public void setNroLegajo(String nroLegajo) { this.nroLegajo = nroLegajo; }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

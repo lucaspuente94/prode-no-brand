@@ -1,10 +1,12 @@
 package com.prode.tetrapak.controller;
 
+import com.prode.tetrapak.dto.podio.PodioResponse;
 import com.prode.tetrapak.entity.Podio;
 import com.prode.tetrapak.entity.Usuario;
 import com.prode.tetrapak.service.AuthService;
 import com.prode.tetrapak.service.PodioService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,7 +18,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/podio")
 @Tag(name = "Podio", description = "Pronóstico especial: 1er, 2do y 3er puesto del torneo")
-@CrossOrigin(origins = "*")
+@SecurityRequirement(name = "bearerAuth")
 public class PodioController {
 
     private final PodioService podioService;
@@ -29,25 +31,30 @@ public class PodioController {
 
     @GetMapping
     @Operation(summary = "Obtener mi podio actual")
-    public ResponseEntity<?> obtenerMiPodio(@AuthenticationPrincipal UserDetails userDetails) {
+    public ResponseEntity<PodioResponse> obtenerMiPodio(@AuthenticationPrincipal UserDetails userDetails) {
         Usuario usuario = authService.obtenerUsuarioActual(userDetails.getUsername());
         return podioService.obtenerPorUsuario(usuario.getId())
-                .map(ResponseEntity::ok)
+                .map(p -> ResponseEntity.ok(toDto(p)))
                 .orElse(ResponseEntity.noContent().build());
     }
 
     @PostMapping
-    @Operation(summary = "Guardar o actualizar mi podio (primerEquipoId, segundoEquipoId, tercerEquipoId)")
-    public ResponseEntity<Podio> guardarPodio(
+    @Operation(summary = "Guardar o actualizar mi podio (firstId, secondId, thirdId)")
+    public ResponseEntity<PodioResponse> guardarPodio(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestBody Map<String, Long> body) {
         Usuario usuario = authService.obtenerUsuarioActual(userDetails.getUsername());
         Podio podio = podioService.guardarOActualizar(
                 usuario,
-                body.get("primerEquipoId"),
-                body.get("segundoEquipoId"),
-                body.get("tercerEquipoId")
+                body.get("firstId"),
+                body.get("secondId"),
+                body.get("thirdId")
         );
-        return ResponseEntity.ok(podio);
+        return ResponseEntity.ok(toDto(podio));
+    }
+
+    private PodioResponse toDto(Podio p) {
+        return new PodioResponse(p.getPrimerEquipoId(), p.getSegundoEquipoId(),
+                p.getTercerEquipoId(), p.getPuntosOtorgados());
     }
 }

@@ -7,7 +7,7 @@ import java.util.Optional;
 
 public interface UsuarioHabilitadoRepository extends JpaRepository<UsuarioHabilitado, Long> {
 
-    Optional<UsuarioHabilitado> findByNroDocumentoAndEmail(String nroDocumento, String email);
+    Optional<UsuarioHabilitado> findByNroLegajoAndEmail(String nroLegajo, String email);
 
-    boolean existsByNroDocumento(String nroDocumento);
+    boolean existsByNroLegajo(String nroLegajo);
 }
